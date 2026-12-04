@@ -88,7 +88,7 @@ TEMPLATES_PART_1: list[LogTemplate] = [
         source_stack="Kubernetes",
         raw_pattern=(
             "{ts} [error] upstream timed out (110: Connection timed out) while reading response "
-            "header from upstream, client: {ip}, upstream: 'http://10.96.14'"
+            "header from upstream, client: {ip}, upstream: 'http://{ip}:8000/v1/query'"
         ),
         root_cause="Backend API worker exceeded Ingress proxy_read_timeout.",
         remediation_step="Scale backend replicas and increase nginx proxy-read-timeout annotation.",
