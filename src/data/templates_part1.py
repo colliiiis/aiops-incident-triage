@@ -46,7 +46,7 @@ TEMPLATES_PART_1: list[LogTemplate] = [
             "(OOMKilled). Container memory usage reached {mem_gb}GiB limit on node {ip}."
         ),
         root_cause="Container exceeded its Kubernetes cgroup memory limit and was killed by OOM.",
-        remediation_step="Increase resources.limits.memory in Deployment manifest and profile heap.",
+        remediation_step="Increase resources.limits.memory in Deployment and profile heap.",
         suggested_docs_query="Kubernetes OOMKilled exit code 137 memory limits troubleshooting",
     ),
     LogTemplate(
@@ -77,7 +77,7 @@ TEMPLATES_PART_1: list[LogTemplate] = [
         ),
         root_cause="Remote ClickHouse shard failed to respond within receive_timeout_ms.",
         remediation_step="Check shard health and increase receive_timeout or optimize shard load.",
-        suggested_docs_query="ClickHouse Code 209 NetException Timeout exceeded while reading from socket",
+        suggested_docs_query="ClickHouse Code 209 NetException socket timeout",
     ),
     LogTemplate(
         template_id="k8s_gateway_504",

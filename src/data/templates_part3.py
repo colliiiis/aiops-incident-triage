@@ -28,7 +28,7 @@ TEMPLATES_PART_3: list[LogTemplate] = [
             "{ts} <Error> ReplicatedMergeTreePartCheckThread: Code: 999. Coordination::Exception: "
             "Connection loss while fetching replication queue for /clickhouse/tables/{table}"
         ),
-        root_cause="ClickHouse lost session with ClickHouse Keeper / ZooKeeper coordination cluster.",
+        root_cause="ClickHouse lost session with ClickHouse Keeper coordination cluster.",
         remediation_step="Inspect Keeper quorum health and network latency between nodes.",
         suggested_docs_query="ClickHouse Code 999 Coordination Exception Connection loss Keeper",
     ),
@@ -59,7 +59,7 @@ TEMPLATES_PART_3: list[LogTemplate] = [
             "{ts} INFO: Loading configuration from /home/{user}/config.yaml\n"
             "[LOG STREAM INTERRUPTED]"
         ),
-        root_cause="Log stream was interrupted before any error message or stack trace was emitted.",
+        root_cause="Log stream interrupted before any error message or stack trace was emitted.",
         remediation_step="Collect full container stdout/stderr logs or inspect exit status.",
         suggested_docs_query="ClickHouse server logs troubleshooting incomplete output",
     ),
