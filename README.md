@@ -1,6 +1,6 @@
 # AIOps Incident Triage Engine (QLoRA + MLflow + FastAPI)
 
-[![CI Pipeline](https://github.com)](https://github.com)
+[![CI Pipeline](https://https://github.com/actions/workflows/ci.yml/badge.svg)](https://https://github.com/actions/workflows/ci.yml)
 
 **Tech Stack:** `Python 3.11+` · `QLoRA (PEFT)` · `Qwen2.5-3B-Instruct` · `MLflow` · `FastAPI` · `Pydantic v2` · `Docker` · `Hugging Face Hub`
 
@@ -10,12 +10,12 @@ An end-to-end **AIOps Incident Triage microservice** powered by a **4-bit QLoRA 
 
 ```mermaid
 flowchart TD
-    A[Raw Production Log<br/>ClickHouse / K8s / Docker / Python] --> B[Security & Sanitization Layer<br/>Regex PII & Secret Redaction]
-    B --> C[Smart Context Windowing<br/>Head 25% + Tail 75% Token Truncation]
-    C --> D[FastAPI Service POST /triage<br/>Async Worker + Temperature 0.0]
-    D --> E[QLoRA Fine-Tuned Qwen2.5-3B<br/>HF PEFT Adapter or Ollama Backend]
-    E --> F[Pydantic v2 Schema Validator<br/>IncidentReport JSON]
-    F --> G[Actionable SRE Ticket +<br/>RAG Docs Query]
+    A[Raw Log<br/>ClickHouse / K8s<br/>Docker / Python] --> B[Security Layer<br/>PII & Secret<br/>Redaction]
+    B --> C[Context Window<br/>Head 25% + Tail 75%<br/>Truncation]
+    C --> D[FastAPI /triage<br/>Async Worker<br/>Temp = 0.0]
+    D --> E[QLoRA Qwen2.5-3B<br/>HF Adapter or<br/>Ollama Backend]
+    E --> F[Pydantic v2<br/>Strict JSON<br/>Validation]
+    F --> G[SRE Ticket +<br/>RAG Docs Query]
 ```
 
 ## Key Engineering Highlights
@@ -62,7 +62,8 @@ All models were evaluated on held-out incident log templates never seen during t
 ## Quickstart
 
 ```bash
-git clone https://github.com
+git clone https://https://github.com.git
+
 cd aiops-incident-triage
 
 python -m venv .venv
