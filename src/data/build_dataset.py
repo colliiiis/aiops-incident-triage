@@ -3,7 +3,7 @@ import random
 from pathlib import Path
 
 from core.prompts import TRIAGE_SYSTEM_PROMPT
-from core.schemas import IncidentReport, LogDatasetSample
+from core.schemas import IncidentReport, LogDatasetSample, SeverityLevel
 from data.templates_part1 import LogTemplate
 from data.templates_part3 import ALL_TEMPLATES
 from security.masker import prepare_log_for_llm
@@ -11,12 +11,25 @@ from security.masker import prepare_log_for_llm
 USERS = ["alice", "bob", "deploy_bot", "sre_admin", "ch_writer", "analytics_svc"]
 TABLES = ["events_local", "user_sessions", "metrics_buffer", "orders_shard", "audit_log"]
 PODS = ["rag-api-7d9f8b-xk2p", "worker-ingest-6c4d-99lm", "ch-proxy-5b8f-21qr"]
-SUFFIXES = [
-    "",
-    "\nRetry attempt 1/3 scheduled in 5000ms.",
-    "\nCorrelation-ID: req-9f8e7d6c5b4a",
-    "\nNode kernel=6.8.0-45-generic arch=x86_64",
-]
+
+SEVERITY_CONTEXT: dict[SeverityLevel, list[str]] = {
+    "SEV-1": [
+        "env=prod cluster=eu-central-main impact=service_down alert=P1_CRITICAL",
+        "env=production tier=tier0_core impact=data_plane_unavailable page_oncall=true",
+    ],
+    "SEV-2": [
+        "env=prod cluster=eu-central-main impact=degraded_latency alert=P2_HIGH",
+        "env=production tier=tier1_api impact=partial_errors retry_budget_low=true",
+    ],
+    "SEV-3": [
+        "env=staging cluster=stage-01 impact=non_blocking alert=P3_MEDIUM",
+        "env=ci-cd pipeline=build-check impact=single_job_failed auto_retry=false",
+    ],
+    "SEV-4": [
+        "env=telemetry stream=unverified impact=none alert=P4_INFO",
+        "env=sandbox stream=partial impact=unknown diagnostics_needed=true",
+    ],
+}
 
 
 def _render_sample(tpl: LogTemplate, idx: int, rng: random.Random) -> LogDatasetSample:
@@ -35,7 +48,8 @@ def _render_sample(tpl: LogTemplate, idx: int, rng: random.Random) -> LogDataset
         email=f"{user}@corp-internal.io",
         jwt="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4f",
     )
-    raw += rng.choice(SUFFIXES)
+    sev_tag = rng.choice(SEVERITY_CONTEXT[tpl.severity])
+    raw = f"[{sev_tag}]\n{raw}"
     sanitized = prepare_log_for_llm(raw, max_tokens=768)
 
     target = IncidentReport(
@@ -73,7 +87,6 @@ def build_datasets(
     eval_samples: list[LogDatasetSample] = []
 
     for _cat, tpls in sorted(by_category.items()):
-        # Hold out 1 full template per category for strict zero-leakage evaluation
         eval_tpl = tpls[-1]
         train_tpls = tpls[:-1]
 
@@ -111,4 +124,4 @@ def build_datasets(
 
 if __name__ == "__main__":
     tr, ev = build_datasets()
-    print(f"Generated train={len(tr)} samples, golden_eval={len(ev)} samples.")
+    print(f"Generated v2 train={len(train_samples := tr)}, golden_eval={len(eval_samples := ev)}.")
