@@ -152,6 +152,25 @@ aiops-incident-triage/
 
 > **Note on Direct PEFT Inference:** Running with USE_HF_ADAPTER=true requires GPU packages (torch, transformers, peft, accelerate) installed in your environment.
 
+
+## Ecosystem Integration (End-to-End SRE Pipeline)
+
+This service integrates directly with [rag-eval-engine](https://github.com/colliiiis/rag-eval-engine) via the generated suggested_docs_query field:
+
+1. **Incident Triage (:8000):** Redacts secrets from raw logs and extracts root cause + suggested_docs_query.
+2. **Knowledge Retrieval (:8001):** Automatically queries the ClickHouse Hybrid RAG service for verified documentation and citations.
+
+```bash
+# Terminal 1: Start AIOps Triage API on port 8000
+PYTHONPATH=src uvicorn api.main:app --port 8000
+
+# Terminal 2: Start ClickHouse RAG API on port 8001 (in rag-eval-engine)
+PYTHONPATH=src uvicorn api.main:app --port 8001
+
+# Terminal 3: Run end-to-end automated triage + documentation lookup
+PYTHONPATH=src python src/e2e_pipeline.py
+```
+
 ## License
 
 This project is licensed under the Apache 2.0 License - see the [LICENSE](LICENSE) file for details.
