@@ -1,20 +1,25 @@
 # AIOps Incident Triage Engine (QLoRA + MLflow + FastAPI)
 
-[![CI Pipeline](https://https://github.com/actions/workflows/ci.yml/badge.svg)](https://https://github.com/actions/workflows/ci.yml)
+[![CI Pipeline](https://github.com/colliiiis/aiops-incident-triage/actions/workflows/ci.yml/badge.svg)](https://github.com/colliiiis/aiops-incident-triage/actions/workflows/ci.yml)
+[![Hugging Face Model](https://img.shields.io/badge/HuggingFace-Model-yellow.svg)](https://huggingface.co/colliiiins/qwen2.5-3b-aiops-triage-lora)
+![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)
+![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)
+![Type Checked: Mypy](https://img.shields.io/badge/type%20checked-mypy_strict-blue.svg)
 
-**Tech Stack:** `Python 3.11+` · `QLoRA (PEFT)` · `Qwen2.5-3B-Instruct` · `MLflow` · `FastAPI` · `Pydantic v2` · `Docker` · `Hugging Face Hub`
+**Tech Stack:** Python 3.11+ · QLoRA (PEFT) · Qwen2.5-3B-Instruct · MLflow · FastAPI · Pydantic v2 · Docker · Hugging Face Hub
 
-An end-to-end **AIOps Incident Triage microservice** powered by a **4-bit QLoRA fine-tuned `Qwen2.5-3B-Instruct`** model ([`colliiiins/qwen2.5-3b-aiops-triage-lora`](https://huggingface.co)). It sanitizes raw production error logs (redacting credentials, JWTs, DB URIs, and internal IPs), applies smart head-tail token truncation, and generates strictly validated **Pydantic JSON incident reports** (`category`, `severity`, `confidence`, `service_name`, `root_cause`, `remediation_step`, and `suggested_docs_query`).
+An end-to-end **AIOps Incident Triage microservice** powered by a **4-bit QLoRA fine-tuned Qwen2.5-3B-Instruct** model ([colliiiins/qwen2.5-3b-aiops-triage-lora](https://huggingface.co/colliiiins/qwen2.5-3b-aiops-triage-lora)). It sanitizes raw production error logs (redacting credentials, JWTs, DB URIs, and internal IPs), applies smart head-tail token truncation, and generates strictly validated **Pydantic JSON incident reports** (category, severity, confidence, service_name, root_cause, remediation_step, and suggested_docs_query).
 
 ## System Architecture
 
 ```mermaid
 flowchart TD
-    A[Raw Log<br/>ClickHouse / K8s<br/>Docker / Python] --> B[Security Layer<br/>PII & Secret<br/>Redaction]
-    B --> C[Context Window<br/>Head 25% + Tail 75%<br/>Truncation]
-    C --> D[FastAPI /triage<br/>Async Worker<br/>Temp = 0.0]
-    D --> E[QLoRA Qwen2.5-3B<br/>HF Adapter or<br/>Ollama Backend]
-    E --> F[Pydantic v2<br/>Strict JSON<br/>Validation]
+    A[Raw Log<br/>ClickHouse / K8s] --> B[PII & Secret<br/>Redaction]
+    B --> C[Head-Tail<br/>Truncation 768t]
+    C --> D[FastAPI /triage<br/>Temp = 0.0]
+    D --> E[QLoRA Qwen2.5-3B<br/>HF / Ollama]
+    E --> F[Pydantic v2<br/>JSON Validator]
     F --> G[SRE Ticket +<br/>RAG Docs Query]
 ```
 
@@ -62,7 +67,7 @@ All models were evaluated on held-out incident log templates never seen during t
 ## Quickstart
 
 ```bash
-git clone https://https://github.com.git
+git clone https://github.com/colliiiis/aiops-incident-triage.git
 
 cd aiops-incident-triage
 
