@@ -1,15 +1,112 @@
-﻿# AIOps Incident Triage Engine (QLoRA + MLflow + FastAPI)
+# AIOps Incident Triage Engine (QLoRA + MLflow + FastAPI)
 
-End-to-end AIOps microservice powered by `Qwen2.5-3B-Instruct` ([colliiiins/qwen2.5-3b-aiops-triage-lora](https://huggingface.co)). Features PII/secret redaction, context/traceback truncation, and Pydantic v2 JSON validation.
+[![CI Pipeline](https://github.com)](https://github.com)
 
-## Architecture & Results
-* **QoLR / Qwen2.5-3B** achieves **100% Pydantic Schema Validity** and **96.67% Severity Accuracy**.
-* Includes full CI/CD badge, Mermaid architecture flowchart, MLflow metrics (`docs/mlflow_metrics.png`), and Swagger UI demo (`docs/swagger_triage.png`).
+**Tech Stack:** `Python 3.11+` · `QLoRA (PEFT)` · `Qwen2.5-3B-Instruct` · `MLflow` · `FastAPI` · `Pydantic v2` · `Docker` · `Hugging Face Hub`
+
+An end-to-end **AIOps Incident Triage microservice** powered by a **4-bit QLoRA fine-tuned `Qwen2.5-3B-Instruct`** model ([`colliiiins/qwen2.5-3b-aiops-triage-lora`](https://huggingface.co)). It sanitizes raw production error logs (redacting credentials, JWTs, DB URIs, and internal IPs), applies smart head-tail token truncation, and generates strictly validated **Pydantic JSON incident reports** (`category`, `severity`, `confidence`, `service_name`, `root_cause`, `remediation_step`, and `suggested_docs_query`).
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    A[Raw Production Log<br/>ClickHouse / K8s / Docker / Python] --> B[Security & Sanitization Layer<br/>Regex PII & Secret Redaction]
+    B --> C[Smart Context Windowing<br/>Head 25% + Tail 75% Token Truncation]
+    C --> D[FastAPI Service POST /triage<br/>Async Worker + Temperature 0.0]
+    D --> E[QLoRA Fine-Tuned Qwen2.5-3B<br/>HF PEFT Adapter or Ollama Backend]
+    E --> F[Pydantic v2 Schema Validator<br/>IncidentReport JSON]
+    F --> G[Actionable SRE Ticket +<br/>RAG Docs Query]
+```
+
+## Key Engineering Highlights
+
+* **Data Security & Smart Truncation (`src/security/masker.py`):**
+  * Automatically strips database URIs (`clickhouse://user:pass@host`), JWTs, AWS keys, Bearer tokens, passwords, emails, IPv4 addresses, and user filesystem paths before inference.
+  * Implements **Head-Tail Token Truncation (`max_tokens=768`)**, preserving the initial 25% command/startup context and trailing 75% stack trace where root exceptions reside.
+* **Zero-Leakage Group-Aware Dataset (`src/data/`):**
+  * Generates 1,800 parameterized incident logs with explicit SLA blast-radius context (`env=prod`, `P1_CRITICAL`..`P4_INFO`) across 6 categories (`OOM_MEMORY`, `NETWORK_TIMEOUT`, `AUTH_PERMISSION`, `SYNTAX_CONFIG`, `DATABASE_STORAGE`, `UNKNOWN_CONTEXT`) and splits `train.jsonl` (1,200) vs `golden_eval.jsonl` (600) strictly by `template_id`.
+* **Completion-Only Loss & MLflow Experimentation (`notebooks/train_qlora_mlflow.ipynb`):**
+  * Trains `Qwen/Qwen2.5-3B-Instruct` via 4-bit NF4 QLoRA with **response-only loss masking (`assistant_only_loss=True`)**, computing gradients strictly on target JSON tokens.
+  * Tracks hyperparameters, loss curves, and downstream Pydantic schema validity across LoRA ranks (`r=8` vs `r=16`) in **MLflow** and publishes the winning adapter to **Hugging Face Hub**.
+* **Dual-Backend Production FastAPI & CI/CD (`src/api/`, `.github/workflows/ci.yml`):**
+  * Non-blocking async FastAPI service (`/triage`, `/health`) supporting both direct Hugging Face PEFT adapter inference (`USE_HF_ADAPTER=true`) and OpenAI-compatible/Ollama endpoints, backed by `mypy --strict`, `ruff`, `pytest`, and Docker.
+## Experimental Results (Zero-Leakage Template Split)
+
+All models were evaluated on held-out incident log templates never seen during training (`temperature=0.0`):
+
+| Model / Strategy | Raw JSON Validity | Pydantic Schema Validity | Category Accuracy | Category Macro-F1 | Severity Accuracy |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| TF-IDF + LogisticRegression | 0.0% | 0.0% | 33.17% | 0.2762 | 83.33% |
+| Base `Qwen2.5-3B` (Zero-Shot) | 96.67% | 96.67% | 96.67% | 0.8413 | 36.67% |
+| Base `Qwen2.5-3B` (Few-Shot) | 100.0% | 100.0% | 100.0% | 1.0000 | 43.33% |
+| **QLoRA (`r=8, alpha=16`) [Selected]** | **100.0%** | **100.0%** | **100.0%** | **1.0000** | **96.67%** |
+
+**Engineering Takeaways:**
+* **Why LLM over Classic ML:** `TF-IDF + LogisticRegression` achieved only `0.2762` Category Macro-F1 on unseen error templates and cannot synthesize root causes or remediation commands.
+* **Data-Centric SLA Iteration (`25.0% -> 96.67%` Severity Accuracy):** Incorporating explicit blast-radius and environment signals (`env=prod`, `P1_CRITICAL`..`P4_INFO`) enabled the QLoRA adapter to learn internal incident triage SLAs, jumping from `36.67%` (Zero-Shot) and `43.33%` (Few-Shot) to **`96.67%` Severity Accuracy** while maintaining **100% Pydantic schema validity**.
+* **Rank Selection (`r=8` vs `r=16`):** In initial ablations, lower-rank LoRA (`r=8, alpha=16`) generalized better to unseen templates than `r=16`, avoiding rapid overfitting on structured templates.
+
+### Training & Evaluation Evidence (Colab + MLflow)
+
+![MLflow Training & Evaluation Metrics](docs/mlflow_metrics.png)
+
+### Live API Demo (Swagger UI `/triage`)
+
+![Swagger UI Triage Demo](docs/swagger_triage.png)
+
+## Limitations & Future Roadmap
+
+* **Synthetic Template Ceiling:** The current 1,800-sample corpus is generated from 18 parameterized infrastructure templates. Next step: fine-tune and evaluate on unstructured real-world logs from **LogHub** (HDFS, Spark, OpenSSH) and anonymized Sentry traces.
+* **Cold-Start & CPU Inference Latency:** Loading `Qwen2.5-3B` + PEFT weights (`USE_HF_ADAPTER=true`) requires ~6 GB VRAM/RAM on startup and ~15s/query on CPU. For low-latency production deployment, export the merged model to **4-bit GGUF (`Q4_K_M`)** served via `llama.cpp` / Ollama or **vLLM** on GPU.
 
 ## Quickstart
+
 ```bash
 git clone https://github.com
 cd aiops-incident-triage
+
+python -m venv .venv
+source .venv/bin/activate  # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+
+# Run quality checks & unit tests
+ruff check src tests
+mypy src
+pytest
+
+# Start FastAPI server (Ollama / OpenAI-compatible backend)
 PYTHONPATH=src uvicorn api.main:app --host 0.0.0.0 --port 8000
+
+# Or load the fine-tuned Hugging Face adapter directly (requires GPU / torch+peft):
+# USE_HF_ADAPTER=true PYTHONPATH=src uvicorn api.main:app --host 0.0.0.0 --port 8000
+```
+
+## API Reference
+
+### `POST /triage`
+
+**Request:**
+```json
+{
+  "raw_log": "2026-12-06 22:15:10 <Error> executeQuery: Code: 241. DB::Exception: Memory limit (for query) exceeded: would use 18.40 GiB. URI=clickhouse://admin:SuperSecret99@10.24.18.5:9000/analytics",
+  "max_tokens": 768
+}
+```
+
+**Response:**
+```json
+{
+  "sanitized_log": "2026-12-06 22:15:10 <Error> executeQuery: Code: 241. DB::Exception: Memory limit (for query) exceeded: would use 18.40 GiB. URI=clickhouse://[REDACTED_USER]:[REDACTED_PASSWORD]@[REDACTED_IP]:9000/analytics",
+  "secrets_redacted": true,
+  "report": {
+    "category": "OOM_MEMORY",
+    "severity": "SEV-1",
+    "confidence": "high",
+    "service_name": "clickhouse-server",
+    "root_cause": "Query exceeded max_memory_usage due to high-cardinality aggregation.",
+    "remediation_step": "Replace uniqExact with uniqCombined or raise max_memory_usage.",
+    "suggested_docs_query": "ClickHouse Code 241 Memory limit for query exceeded"
+  },
+  "latency_ms": 812.4
+}
 ```
