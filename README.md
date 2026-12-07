@@ -169,6 +169,7 @@ PYTHONPATH=src uvicorn api.main:app --port 8001
 
 # Terminal 3: Run end-to-end automated triage + documentation lookup
 PYTHONPATH=src python src/e2e_pipeline.py
+# Windows PowerShell: $env:PYTHONPATH="src"; python src\e2e_pipeline.py
 ```
 
 ## License
