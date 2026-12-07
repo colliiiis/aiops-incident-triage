@@ -116,3 +116,42 @@ PYTHONPATH=src uvicorn api.main:app --host 0.0.0.0 --port 8000
   "latency_ms": 812.4
 }
 ```
+
+---
+
+## Repository Structure
+
+```text
+aiops-incident-triage/
+├── .github/workflows/ci.yml        # Automated Ruff, Mypy --strict & Pytest CI
+├── docs/                           # MLflow metrics & Swagger UI screenshots
+├── notebooks/
+│   └── train_qlora_mlflow.ipynb    # 4-bit QLoRA training, MLflow & HF Hub upload
+├── src/
+│   ├── api/                        # FastAPI app (/triage, /health) & dual-backend engines
+│   ├── core/                       # Single-source-of-truth Pydantic schemas & prompts
+│   ├── data/                       # 18 incident templates & zero-leakage dataset builder
+│   ├── evaluation/                 # Strict JSON/schema validator & baseline runner
+│   └── security/                   # Regex PII/secret redactor & head-tail truncator
+├── tests/                          # Unit and API integration tests
+├── .env.example                    # Environment configuration template
+├── Dockerfile                      # Production container image
+├── LICENSE                         # Apache 2.0 License
+├── pyproject.toml                  # Ruff, Mypy (strict) & Pytest settings
+└── requirements.txt                # Core runtime & dev dependencies
+```
+
+## Configuration
+
+| Variable | Description | Default |
+| :--- | :--- | :--- |
+| USE_HF_ADAPTER | Load fine-tuned PEFT adapter directly from Hugging Face Hub (true/false) | false |
+| LLM_API_KEY | API key for OpenAI-compatible inference server | ollama |
+| LLM_BASE_URL | Endpoint URL for OpenAI-compatible / Ollama server | http://localhost:11434/v1 |
+| LLM_MODEL | Model name used when USE_HF_ADAPTER=false | qwen2.5:3b |
+
+> **Note on Direct PEFT Inference:** Running with USE_HF_ADAPTER=true requires GPU packages (torch, transformers, peft, accelerate) installed in your environment.
+
+## License
+
+This project is licensed under the Apache 2.0 License - see the [LICENSE](LICENSE) file for details.
