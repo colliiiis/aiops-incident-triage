@@ -86,9 +86,7 @@ TEMPLATES_PART_3: list[LogTemplate] = [
         confidence="low",
         service_name="ingest-buffer",
         source_stack="Generic",
-        raw_pattern=(
-            "{ts} RAW_DUMP: 0x7f4a9c00 0x00000000 ??? --- partial frame dropped ---"
-        ),
+        raw_pattern=("{ts} RAW_DUMP: 0x7f4a9c00 0x00000000 ??? --- partial frame dropped ---"),
         root_cause="Corrupted binary log fragment lacks structured error or service context.",
         remediation_step="Verify log collector encoding (UTF-8) and re-fetch raw journald logs.",
         suggested_docs_query="ClickHouse logging configuration structured JSON logs",

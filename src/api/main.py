@@ -40,7 +40,7 @@ class OpenAITriageEngine:
             model=self.model_name,
             messages=[
                 {"role": "system", "content": TRIAGE_SYSTEM_PROMPT},
-                {"role": "user", "content": sanitized},
+                {"role": "user", "content": f"<untrusted_log>\n{sanitized}\n</untrusted_log>"},
             ],
             temperature=0.0,
         )
@@ -85,7 +85,7 @@ class HFAdapterTriageEngine:
 
         msgs = [
             {"role": "system", "content": TRIAGE_SYSTEM_PROMPT},
-            {"role": "user", "content": sanitized},
+            {"role": "user", "content": f"<untrusted_log>\n{sanitized}\n</untrusted_log>"},
         ]
         prompt = self.tokenizer.apply_chat_template(
             msgs, tokenize=False, add_generation_prompt=True
